@@ -30,17 +30,101 @@
   const P = (pts) => `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" class="face"/>`;
   const wrap = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" class="net-svg" role="img">${inner}</svg>`;
 
-  function netTri(a, b, c, h) {
+  // ---------- 三角柱：立体 ⇄ 展開図（なめらかな移動）----------
+  let morphAnim = null;
+
+  // 面ごとに、立体の頂点と展開図の頂点を同じ順番で対応づける
+  function triMorph(a, b, c, h) {
     const pad = 20;
-    const s = Math.min(220 / (a + b + c), 170 / (h + 2 * b));
-    const x0 = pad, y0 = pad + b * s;
-    const inner =
-      R(x0, y0, a * s, h * s, `${a}`) +
-      R(x0 + a * s, y0, b * s, h * s, `${b}`) +
-      R(x0 + (a + b) * s, y0, c * s, h * s, `${c}`) +
-      P([[x0, y0], [x0 + a * s, y0], [x0, y0 - b * s]]) +
-      P([[x0, y0 + h * s], [x0 + a * s, y0 + h * s], [x0, y0 + h * s + b * s]]);
-    return wrap((a + b + c) * s + 2 * pad, (h + 2 * b) * s + 2 * pad, inner);
+    // 立体（斜めから見た図）：直角の頂点を O、他を A・B、底面は z=0、上面は z=h
+    const k = Math.min(220 / (0.866 * (a + b)), 220 / (0.5 * (a + b) + h));
+    const ox = pad + b * 0.866 * k, oy = pad + h * k;
+    const P3 = (x, y, z) => [ox + (x - y) * 0.866 * k, oy + (x + y) * 0.5 * k - z * k];
+    const O0 = P3(0, 0, 0), A0 = P3(a, 0, 0), B0 = P3(0, b, 0);
+    const O1 = P3(0, 0, h), A1 = P3(a, 0, h), B1 = P3(0, b, h);
+
+    // 展開図：側面は『面OA → 面AB → 面OB』の順に並べ、底面の三角形を面OAの上下に付ける
+    const s = Math.min(200 / (a + b + c), 200 / (h + 2 * b));
+    const x0 = 50, y0 = pad + b * s;
+    const as = a * s, bs = b * s, cs = c * s, hs = h * s;
+    const xAB = x0 + as, xB = x0 + (a + c) * s, xO = x0 + (a + b + c) * s;
+    const faces = [
+      { kind: 'base', solid: [O0, A0, B0], net: [[x0, y0 + hs], [x0 + as, y0 + hs], [x0, y0 + hs + bs]] },
+      { kind: 'base', solid: [O1, A1, B1], net: [[x0, y0], [x0 + as, y0], [x0, y0 - bs]] },
+      { kind: 'side', solid: [O0, A0, A1, O1], net: [[x0, y0 + hs], [xAB, y0 + hs], [xAB, y0], [x0, y0]] },
+      { kind: 'side', solid: [A0, B0, B1, A1], net: [[xAB, y0 + hs], [xB, y0 + hs], [xB, y0], [xAB, y0]] },
+      { kind: 'side', solid: [O0, B0, B1, O1], net: [[xO, y0 + hs], [xB, y0 + hs], [xB, y0], [xO, y0]] }
+    ];
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const labels = [
+      { text: `${a}cm`, solid: mid(O0, A0), net: [x0 + as / 2, y0 + hs + 14], anchor: 'middle' },
+      { text: `${b}cm`, solid: mid(O0, B0), net: [x0 - 6, y0 + hs + bs / 2], anchor: 'end' },
+      { text: `${c}cm`, solid: mid(A0, B0), net: [xAB + cs / 2, y0 + hs + 14], anchor: 'middle' },
+      { text: `${h}cm`, solid: mid(O0, O1), net: [x0 - 6, y0 + hs / 2], anchor: 'end' }
+    ];
+    return { faces, labels };
+  }
+
+  // t: 0＝立体、1＝展開図。頂点を直線的に補間して描く
+  function morphSvg(m, t, hl) {
+    const L = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const polys = m.faces
+      .map((f) => {
+        const pts = f.solid.map((p, i) => L(p, f.net[i]).map((v) => v.toFixed(1)).join(',')).join(' ');
+        return `<polygon class="face ${hl.includes(f.kind) ? 'hl' : ''}" points="${pts}"/>`;
+      })
+      .join('');
+    const texts = m.labels
+      .map((l) => {
+        const [x, y] = L(l.solid, l.net);
+        const anchor = t < 0.5 ? 'middle' : l.anchor;
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="lbl">${l.text}</text>`;
+      })
+      .join('');
+    return `<svg viewBox="0 0 300 260" class="net-svg" role="img">${polys}${texts}</svg>`;
+  }
+
+  function drawMorph() {
+    const el = document.getElementById('morph');
+    const p = state.p;
+    if (!el || !p || !p.morph) return;
+    const hl =
+      state.idx >= p.steps.length ? ['base', 'side'] : state.idx === 0 ? ['base'] : state.idx === 1 ? ['side'] : ['base', 'side'];
+    el.innerHTML = morphSvg(p.morph, state.t, hl);
+  }
+
+  function figureHtml(p) {
+    if (!p.morph) return `<div class="net">${p.net}</div>`;
+    requestAnimationFrame(drawMorph);
+    const label = state.t >= 0.5 ? '立体にもどす' : '展開する';
+    return `<div id="morph" class="net"></div><div class="btns"><button class="btn" data-act="unfold">${label}</button></div>`;
+  }
+
+  function animateTo(target) {
+    cancelAnimationFrame(morphAnim);
+    const from = state.t, dur = 900;
+    let start = null;
+    state.animating = true;
+    const frame = (now) => {
+      if (start === null) start = now;
+      const u = Math.max(0, Math.min(1, (now - start) / dur));
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      state.t = from + (target - from) * e;
+      drawMorph();
+      if (u < 1) {
+        morphAnim = requestAnimationFrame(frame);
+      } else {
+        state.t = target;
+        state.animating = false;
+        render();
+      }
+    };
+    morphAnim = requestAnimationFrame(frame);
+  }
+
+  function toggleMorph() {
+    if (state.animating || !state.p || !state.p.morph) return;
+    animateTo(state.t >= 0.5 ? 0 : 1);
   }
 
   function netSq(a, h) {
@@ -127,7 +211,7 @@
       const total = base * 2 + lat;
       return {
         dims: [`底面は直角三角形（直角をはさむ辺 ${a}cm と ${b}cm、斜辺 ${c}cm）`, `高さ ${h}cm`],
-        net: netTri(a, b, c, h),
+        morph: triMorph(a, b, c, h),
         final: `${total} cm²`,
         steps: [
           makeStep('底面積はいくつですか？',
@@ -314,7 +398,7 @@
   };
 
   // ---------- 画面 ----------
-  const state = { shape: 'tri', p: null, idx: 0, bad: [], ok: false, msg: '' };
+  const state = { shape: 'tri', p: null, idx: 0, bad: [], ok: false, msg: '', t: 0, animating: false };
 
   const shapeName = (id) => SHAPES.find((s) => s.id === id).name;
 
@@ -328,7 +412,7 @@
     renderNav();
     const p = state.p;
     const box = document.getElementById('problem');
-    const dims = `<ul class="dims">${p.dims.map((d) => `<li>${d}</li>`).join('')}</ul><div class="net">${p.net}</div>`;
+    const dims = `<ul class="dims">${p.dims.map((d) => `<li>${d}</li>`).join('')}</ul>${figureHtml(p)}`;
 
     if (state.idx >= p.steps.length) {
       box.innerHTML = `
@@ -375,6 +459,9 @@
   function newProblem() {
     state.p = build(state.shape);
     state.idx = 0;
+    cancelAnimationFrame(morphAnim);
+    state.t = 0;
+    state.animating = false;
     state.bad = [];
     state.ok = false;
     state.msg = '';
@@ -408,6 +495,7 @@
     const actBtn = e.target.closest('[data-act]');
     if (!actBtn || !state.p) return;
     const act = actBtn.dataset.act;
+    if (act === 'unfold') toggleMorph();
     if (act === 'new') newProblem();
     if (act === 'next') {
       state.idx += 1;
