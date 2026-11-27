@@ -140,6 +140,27 @@ body {
   font-weight: 700;
 }
 
+.net-svg .guide {
+  fill: none;
+  stroke: #ffe9a8;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.formula {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.formula p {
+  margin: 0;
+}
+
 .net-svg .rt {
   fill: none;
   stroke: #ffffff;
