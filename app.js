@@ -15,6 +15,13 @@
 
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
 
   // ---------- 展開図（おおよその形）----------
   const T = (x, y, s) => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" class="lbl">${s}</text>`;
@@ -76,8 +83,7 @@
 
   function netCone(r, l) {
     const pad = 20;
-    const R0 = 110;
-    const s = R0 / l;
+    const s = 110 / l;
     const Rr = l * s;
     const cx = Rr + pad, cy = Rr + pad;
     const theta = (360 * r) / l;
@@ -87,13 +93,31 @@
     const large = theta > 180 ? 1 : 0;
     const inner =
       `<path d="M ${cx} ${cy} L ${p1[0]} ${p1[1]} A ${Rr} ${Rr} 0 ${large} 1 ${p2[0]} ${p2[1]} Z" class="face"/>` +
-      T(cx, cy - Rr / 2, `母線 ${l}`) +
-      T(cx, cy - Rr * 0.85 + 14, '扇形');
+      T(cx, cy - Rr / 2, `母線 ${l}`);
     return wrap(2 * Rr + 2 * pad, 2 * Rr + 2 * pad, inner);
   }
 
+  // ---------- 3択の作成 ----------
+  // correct: { text, value, explain }
+  // cands:   [{ text, value, msg }] 間違いの候補（msg は、その間違いの指摘）
+  // 正解と同じ値になる候補は除外し、残りから2つを選ぶ
+  function makeStep(q, correct, cands) {
+    const seen = new Set([correct.value]);
+    const pool = shuffle(cands.slice()).filter((c) => {
+      if (seen.has(c.value)) return false;
+      seen.add(c.value);
+      return true;
+    });
+    if (pool.length < 2) throw new Error('間違いの候補が足りません');
+    const opts = shuffle([
+      { text: correct.text, ok: true, msg: correct.explain },
+      { text: pool[0].text, ok: false, msg: pool[0].msg },
+      { text: pool[1].text, ok: false, msg: pool[1].msg }
+    ]);
+    return { q, opts };
+  }
+
   // ---------- 問題の生成 ----------
-  // 答えは「整数」か「整数×π」になるように作る（分数や小数を避ける）
   const gens = {
     tri() {
       const [a, b, c] = pick(TRIPLES);
@@ -103,14 +127,31 @@
       const total = base * 2 + lat;
       return {
         dims: [`底面は直角三角形（直角をはさむ辺 ${a}cm と ${b}cm、斜辺 ${c}cm）`, `高さ ${h}cm`],
-        pi: false, answer: total,
-        display: `${total} cm²`,
+        net: netTri(a, b, c, h),
+        final: `${total} cm²`,
         steps: [
-          { t: '底面積', f: `½ × ${a} × ${b} = ${base}`, why: '底面は直角三角形なので、『底辺 × 高さ ÷ 2』で求めます。' },
-          { t: '側面積', f: `${h} × (${a} + ${b} + ${c}) = ${lat}`, why: '側面を切り開くと、横が『底面の周の長さ』、縦が『高さ』の長方形になります。' },
-          { t: '表面積', f: `${base} × 2 + ${lat} = ${total}`, why: '底面は上と下の2つあるので、2倍して足します。' }
-        ],
-        net: netTri(a, b, c, h)
+          makeStep('底面積はいくつですか？',
+            { text: `½ × ${a} × ${b} = ${base}`, value: base, explain: '底面は直角三角形です。『底辺 × 高さ ÷ 2』で求めます。直角をはさむ2辺がそれぞれ底辺と高さになります。' },
+            [
+              { text: `${a} × ${b} = ${a * b}`, value: a * b, msg: '三角形の面積は、長方形の半分です。『½』を忘れています。' },
+              { text: `½ × ${a} × ${c} = ${(a * c) / 2}`, value: (a * c) / 2, msg: `斜辺（${c}cm）は、直角をはさむ辺ではありません。直角をはさむ ${a}cm と ${b}cm を使います。` },
+              { text: `${a} + ${b} = ${a + b}`, value: a + b, msg: '面積は足し算ではなく、掛け算で求めます。' }
+            ]),
+          makeStep('側面積はいくつですか？',
+            { text: `${h} × (${a} + ${b} + ${c}) = ${lat}`, value: lat, explain: '側面を切り開くと、横が『底面の周の長さ』、縦が『高さ』の長方形になります。側面は3つあるので、3辺すべてを足します。' },
+            [
+              { text: `${h} × (${a} + ${b}) = ${h * (a + b)}`, value: h * (a + b), msg: `斜辺（${c}cm）の側面を忘れています。側面は3つあります。` },
+              { text: `${a} × ${b} × ${h} = ${a * b * h}`, value: a * b * h, msg: 'それは立体の体積の式です。側面積は、側面の面積をすべて足して求めます。' },
+              { text: `${h} × ${c} = ${h * c}`, value: h * c, msg: '辺が1つだけでは、側面全体になりません。底面の周の長さは3辺の合計です。' }
+            ]),
+          makeStep('表面積はいくつですか？',
+            { text: `${base} × 2 + ${lat} = ${total}`, value: total, explain: '底面は上と下の2つあるので、2倍して側面積と足します。' },
+            [
+              { text: `${base} + ${lat} = ${base + lat}`, value: base + lat, msg: '底面は上と下の2つあります。1つ分だけ足りません。' },
+              { text: `${base} × 3 + ${lat} = ${base * 3 + lat}`, value: base * 3 + lat, msg: '底面は2つです。3つではありません。' },
+              { text: `${base} × 2 + ${h} × ${c} = ${base * 2 + h * c}`, value: base * 2 + h * c, msg: '側面積は3つの面の合計です。一部の面だけを使っています。' }
+            ])
+        ]
       };
     },
     sq() {
@@ -120,14 +161,31 @@
       const total = base * 2 + lat;
       return {
         dims: [`底面は一辺 ${a}cm の正方形`, `高さ ${h}cm`],
-        pi: false, answer: total,
-        display: `${total} cm²`,
+        net: netSq(a, h),
+        final: `${total} cm²`,
         steps: [
-          { t: '底面積', f: `${a} × ${a} = ${base}`, why: '正方形の面積は『一辺 × 一辺』です。' },
-          { t: '側面積', f: `(${a} × 4) × ${h} = ${lat}`, why: '側面の横の長さは、底面の周の長さ（一辺の4つ分）になります。' },
-          { t: '表面積', f: `${base} × 2 + ${lat} = ${total}`, why: '底面は上と下の2つあるので、2倍して足します。' }
-        ],
-        net: netSq(a, h)
+          makeStep('底面積はいくつですか？',
+            { text: `${a} × ${a} = ${base}`, value: base, explain: '正方形の面積は『一辺 × 一辺』です。' },
+            [
+              { text: `${a} × 4 = ${4 * a}`, value: 4 * a, msg: '一辺の4つ分は、底面の周の長さです。面積ではありません。' },
+              { text: `${a} × ${a} × 2 = ${2 * base}`, value: 2 * base, msg: '底面は1つ分の面積です。2倍するのは表面積を求めるときです。' },
+              { text: `${a} + ${a} = ${2 * a}`, value: 2 * a, msg: '面積は足し算ではなく、掛け算で求めます。' }
+            ]),
+          makeStep('側面積はいくつですか？',
+            { text: `(${a} × 4) × ${h} = ${lat}`, value: lat, explain: '側面の横の長さは、底面の周の長さ（一辺の4つ分）です。縦は高さです。' },
+            [
+              { text: `${a} × ${a} × ${h} = ${a * a * h}`, value: a * a * h, msg: 'それは立体の体積の式です。側面積は、側面の面積を足して求めます。' },
+              { text: `${a} × 4 + ${h} = ${4 * a + h}`, value: 4 * a + h, msg: '周と高さを足しています。側面は、周と高さを掛けた長方形です。' },
+              { text: `${a} × ${h} = ${a * h}`, value: a * h, msg: '側面は4つあります。1つ分だけでは足りません。' }
+            ]),
+          makeStep('表面積はいくつですか？',
+            { text: `${base} × 2 + ${lat} = ${total}`, value: total, explain: '底面は上と下の2つあるので、2倍して側面積と足します。' },
+            [
+              { text: `${base} + ${lat} = ${base + lat}`, value: base + lat, msg: '底面は上と下の2つあります。' },
+              { text: `${base} × 4 + ${lat} = ${base * 4 + lat}`, value: base * 4 + lat, msg: '底面は2つです。4つではありません。' },
+              { text: `${base} × 2 + ${h} × ${a} = ${base * 2 + h * a}`, value: base * 2 + h * a, msg: '側面は4つあります。1つ分だけでは足りません。' }
+            ])
+        ]
       };
     },
     cyl() {
@@ -137,14 +195,31 @@
       const total = base * 2 + lat;
       return {
         dims: [`底面の半径 ${r}cm`, `高さ ${h}cm`],
-        pi: true, answer: total,
-        display: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        net: netCyl(r, h),
+        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
         steps: [
-          { t: '底面積', f: `π × ${r}² = ${base}π`, why: '円の面積は『π × 半径 × 半径』です。' },
-          { t: '側面積', f: `2π × ${r} × ${h} = ${lat}π`, why: '側面を切り開くと、横が底面の円周（2π × 半径）、縦が高さの長方形になります。' },
-          { t: '表面積', f: `${base}π × 2 + ${lat}π = ${total}π`, why: '底面は上と下の2つあるので、2倍して足します。' }
-        ],
-        net: netCyl(r, h)
+          makeStep('底面積はいくつですか？（πは付けたままで答えます）',
+            { text: `π × ${r}² = ${base}π`, value: base, explain: '円の面積は『π × 半径 × 半径』です。' },
+            [
+              { text: `2π × ${r} = ${2 * r}π`, value: 2 * r, msg: 'それは円周の長さです。面積は『π × 半径 × 半径』です。' },
+              { text: `2π × ${r}² = ${2 * base}π`, value: 2 * base, msg: '円の面積は1つ分です。2倍は表面積を求めるときに行います。' },
+              { text: `π × ${r} = ${r}π`, value: r, msg: '半径は2回かけます。1回だけでは面積になりません。' }
+            ]),
+          makeStep('側面積はいくつですか？',
+            { text: `2π × ${r} × ${h} = ${lat}π`, value: lat, explain: '側面を切り開くと、横が底面の円周（2π × 半径）、縦が高さの長方形になります。' },
+            [
+              { text: `π × ${r}² × ${h} = ${base * h}π`, value: base * h, msg: 'それは立体の体積の式です。側面積は長方形の面積です。' },
+              { text: `π × ${r} × ${h} = ${r * h}π`, value: r * h, msg: '円周は『2π × 半径』です。2π の『2』を忘れています。' },
+              { text: `2π × ${r} × ${h} × 2 = ${4 * r * h}π`, value: 4 * r * h, msg: '側面は長方形が1つだけです。2倍しすぎています。' }
+            ]),
+          makeStep('表面積はいくつですか？',
+            { text: `${base}π × 2 + ${lat}π = ${total}π`, value: total, explain: '底面は上と下の2つあるので、2倍して側面積と足します。' },
+            [
+              { text: `${base}π + ${lat}π = ${base + lat}π`, value: base + lat, msg: '底面は上と下の2つあります。1つ分だけ足りません。' },
+              { text: `${base}π × 2 + ${r * h}π = ${base * 2 + r * h}π`, value: base * 2 + r * h, msg: '側面積の計算で、円周の『2』を忘れています。' },
+              { text: `${base}π × 3 + ${lat}π = ${base * 3 + lat}π`, value: base * 3 + lat, msg: '底面は2つです。3つではありません。' }
+            ])
+        ]
       };
     },
     pyr() {
@@ -155,14 +230,31 @@
       const total = base + lat;
       return {
         dims: [`底面は一辺 ${a}cm の正方形`, `斜高（側面の三角形の高さ）${l}cm`],
-        pi: false, answer: total,
-        display: `${total} cm²`,
+        net: netPyr(a, l),
+        final: `${total} cm²`,
         steps: [
-          { t: '底面積', f: `${a} × ${a} = ${base}`, why: '正方形の面積は『一辺 × 一辺』です。' },
-          { t: '側面積', f: `4 × (½ × ${a} × ${l}) = ${lat}`, why: '側面は合同な二等辺三角形4つです。斜高は立体の高さではない点に注意してください。' },
-          { t: '表面積', f: `${base} + ${lat} = ${total}`, why: '角錐の底面は1つだけなので、2倍はしません。' }
-        ],
-        net: netPyr(a, l)
+          makeStep('底面積はいくつですか？',
+            { text: `${a} × ${a} = ${base}`, value: base, explain: '正方形の面積は『一辺 × 一辺』です。' },
+            [
+              { text: `${a} × 4 = ${4 * a}`, value: 4 * a, msg: '一辺の4つ分は周の長さです。面積ではありません。' },
+              { text: `${a} × ${a} × 2 = ${2 * base}`, value: 2 * base, msg: '角錐の底面は1つだけです。2倍はしません。' },
+              { text: `${a} + ${a} = ${2 * a}`, value: 2 * a, msg: '面積は足し算ではなく、掛け算で求めます。' }
+            ]),
+          makeStep('側面積はいくつですか？',
+            { text: `4 × (½ × ${a} × ${l}) = ${lat}`, value: lat, explain: `側面は合同な二等辺三角形4つです。三角形の高さは斜高（${l}cm）を使います。立体の高さではありません。` },
+            [
+              { text: `4 × ${a} × ${l} = ${4 * a * l}`, value: 4 * a * l, msg: '三角形の面積には『½』が必要です。' },
+              { text: `4 × (½ × ${l} × ${l}) = ${2 * l * l}`, value: 2 * l * l, msg: `三角形の底辺は、正方形の一辺（${a}cm）です。斜高は高さに使います。` },
+              { text: `${a} × ${l} = ${a * l}`, value: a * l, msg: '側面は三角形4つ分です。1つ分だけでは足りません。' }
+            ]),
+          makeStep('表面積はいくつですか？',
+            { text: `${base} + ${lat} = ${total}`, value: total, explain: '角錐の底面は1つだけなので、足すだけです。' },
+            [
+              { text: `${base} × 2 + ${lat} = ${base * 2 + lat}`, value: base * 2 + lat, msg: '角錐の底面は1つだけです。2倍はしません。' },
+              { text: `${base} + ${a} × ${l} = ${base + a * l}`, value: base + a * l, msg: '側面積は三角形4つ分です。三角形1つ分の計算が不足しています。' },
+              { text: `${base} + ${4 * lat} = ${base + 4 * lat}`, value: base + 4 * lat, msg: '側面積は、すでに4つ分を計算した値です。もう一度4倍してはいけません。' }
+            ])
+        ]
       };
     },
     cone() {
@@ -174,42 +266,57 @@
       const total = base + lat;
       return {
         dims: [`底面の半径 ${r}cm`, `母線 ${l}cm`],
-        pi: true, answer: total,
-        display: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        net: netCone(r, l),
+        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
         steps: [
-          { t: '底面積', f: `π × ${r}² = ${base}π`, why: '底面は円なので、『π × 半径 × 半径』です。' },
-          { t: '側面積', f: `π × ${r} × ${l} = ${lat}π`, why: '側面の展開図は扇形になります。扇形の面積は『½ × 弧の長さ × 半径』で、弧の長さは底面の円周 2π × ${r}、半径は母線 ${l} です。' },
-          { t: '表面積', f: `${base}π + ${lat}π = ${total}π`, why: '底面は1つだけなので、足すだけです。' }
-        ],
-        net: netCone(r, l)
+          makeStep('底面積はいくつですか？（πは付けたままで答えます）',
+            { text: `π × ${r}² = ${base}π`, value: base, explain: '底面は円なので、『π × 半径 × 半径』です。' },
+            [
+              { text: `2π × ${r} = ${2 * r}π`, value: 2 * r, msg: 'それは円周の長さです。面積は『π × 半径 × 半径』です。' },
+              { text: `2π × ${r}² = ${2 * base}π`, value: 2 * base, msg: '円の面積は1つ分です。2倍はしません。' },
+              { text: `π × ${r} = ${r}π`, value: r, msg: '半径は2回かけます。1回だけでは面積になりません。' }
+            ]),
+          makeStep('側面積はいくつですか？',
+            { text: `π × ${r} × ${l} = ${lat}π`, value: lat, explain: `側面の展開図は扇形です。扇形の弧の長さは底面の円周（2π × ${r}）で、半径は母線（${l}cm）です。扇形の面積は『½ × 弧 × 半径』なので、πrl になります。` },
+            [
+              { text: `2π × ${r} × ${l} = ${2 * lat}π`, value: 2 * lat, msg: '扇形の面積は『½ × 弧 × 半径』です。2倍しすぎています。' },
+              { text: `π × ${r}² × ${l} = ${base * l}π`, value: base * l, msg: 'それは立体の体積の式です。側面積は扇形の面積です。' },
+              { text: `π × ${l}² = ${l * l}π`, value: l * l, msg: `半径は底面の半径（${r}cm）です。母線（${l}cm）ではありません。` }
+            ]),
+          makeStep('表面積はいくつですか？',
+            { text: `${base}π + ${lat}π = ${total}π`, value: total, explain: '底面は1つ、側面は扇形1つ分です。足すだけで求められます。' },
+            [
+              { text: `${base}π × 2 + ${lat}π = ${base * 2 + lat}π`, value: base * 2 + lat, msg: '円錐の底面は1つだけです。2倍はしません。' },
+              { text: `${base}π + ${lat}π × 2 = ${base + lat * 2}π`, value: base + lat * 2, msg: '側面は扇形1つ分です。2倍はしません。' },
+              { text: `${base}π + ${r}π = ${base + r}π`, value: base + r, msg: `側面積は母線（${l}cm）を使います。底面の半径だけでは足りません。` }
+            ])
+        ]
       };
     },
     sph() {
       const r = rnd(1, 10);
-      const sq = r * r;
-      const total = 4 * sq;
+      const total = 4 * r * r;
       return {
         dims: [`半径 ${r}cm`],
-        pi: true, answer: total,
-        display: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        net: '<p class="nonet">球は展開図にできないため、図の代わりに公式で考えます。</p>',
+        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
         steps: [
-          { t: '表面積', f: `4 × π × ${r}² = ${total}π`, why: '球の表面積は、同じ半径の円の面積（πr²）の4つ分です。' }
-        ],
-        net: '<p class="nonet">球は展開図にできないため、図の代わりに公式で考えます。</p>'
+          makeStep('球の表面積はいくつですか？（πは付けたままで答えます）',
+            { text: `4 × π × ${r}² = ${total}π`, value: total, explain: '球の表面積は、同じ半径の円の面積（πr²）の4つ分です。' },
+            [
+              { text: `4π × ${r} = ${4 * r}π`, value: 4 * r, msg: '半径は2乗します。1回だけかけるのは間違いです。' },
+              { text: `2 × π × ${r}² = ${2 * r * r}π`, value: 2 * r * r, msg: '半球の表面積と混同しています。球は円の4つ分です。' },
+              { text: `π × ${r}² = ${r * r}π`, value: r * r, msg: 'それは円の面積です。球は、その4つ分です。' }
+            ])
+        ]
       };
     }
   };
 
   // ---------- 画面 ----------
-  const state = { shape: 'tri', p: null, input: '' };
+  const state = { shape: 'tri', p: null, idx: 0, bad: [], ok: false, msg: '' };
 
   const shapeName = (id) => SHAPES.find((s) => s.id === id).name;
-
-  function stepsHtml(p) {
-    return `<ol class="steps">${p.steps
-      .map((s) => `<li><strong>${s.t}</strong>：${s.f}<br><span class="why">${s.why}</span></li>`)
-      .join('')}</ol><p class="final">答え：${p.display}</p>`;
-  }
 
   function renderNav() {
     document.getElementById('shape-nav').innerHTML = SHAPES.map(
@@ -217,41 +324,73 @@
     ).join('');
   }
 
-  function renderProblem() {
+  function render() {
+    renderNav();
     const p = state.p;
-    document.getElementById('problem').innerHTML = `
-      <h2 class="q">${shapeName(state.shape)}の表面積を求めなさい</h2>
-      <ul class="dims">${p.dims.map((d) => `<li>${d}</li>`).join('')}</ul>
-      <div class="net">${p.net}</div>
-      <div class="answer-row">
-        <input id="ans" type="text" inputmode="decimal" autocomplete="off"
-          placeholder="${p.pi ? 'π の前の数字' : '数字'}" value="">
-        <span class="unit">${p.pi ? 'π cm²' : 'cm²'}</span>
-      </div>
-      ${p.pi ? '<p class="hint">例：答えが 66π cm² なら「66」と入力します。</p>' : ''}
+    const box = document.getElementById('problem');
+    const dims = `<ul class="dims">${p.dims.map((d) => `<li>${d}</li>`).join('')}</ul><div class="net">${p.net}</div>`;
+
+    if (state.idx >= p.steps.length) {
+      box.innerHTML = `
+        <h2 class="q">${shapeName(state.shape)}の表面積</h2>
+        ${dims}
+        <p class="final">答え：${p.final}</p>
+        <div class="btns"><button class="btn main" data-act="new">次の問題</button></div>`;
+      return;
+    }
+
+    const st = p.steps[state.idx];
+    const choices = st.opts
+      .map((o, i) => {
+        const cls = ['choice', state.bad.includes(i) ? 'bad' : '', state.ok && o.ok ? 'good' : ''].join(' ');
+        const dis = state.ok || state.bad.includes(i) ? 'disabled' : '';
+        return `<button class="${cls}" data-opt="${i}" ${dis}>${String.fromCharCode(65 + i)}．${o.text}</button>`;
+      })
+      .join('');
+
+    box.innerHTML = `
+      <h2 class="q">${shapeName(state.shape)}の表面積　ステップ ${state.idx + 1} / ${p.steps.length}</h2>
+      ${dims}
+      <p class="qtext">${st.q}</p>
+      <div class="choices">${choices}</div>
+      <p class="msg">${state.msg}</p>
       <div class="btns">
-        <button class="btn main" data-act="check">答え合わせ</button>
-        <button class="btn" data-act="steps">解説を見る</button>
-        <button class="btn" data-act="next">次の問題</button>
-      </div>
-      <p class="msg" id="msg"></p>
-      <div id="steps"></div>`;
+        ${state.ok ? '<button class="btn main" data-act="next">次へ</button>' : ''}
+        <button class="btn" data-act="new">新しい問題</button>
+      </div>`;
+  }
+
+  // 数値の組み合わせによっては間違いの候補が足りない場合があるため、作り直す
+  function build(id) {
+    for (let i = 0; i < 100; i++) {
+      try {
+        return gens[id]();
+      } catch (e) {
+        // 次の数値で作り直す
+      }
+    }
+    throw new Error('問題を作れませんでした');
   }
 
   function newProblem() {
-    state.p = gens[state.shape]();
-    renderNav();
-    renderProblem();
+    state.p = build(state.shape);
+    state.idx = 0;
+    state.bad = [];
+    state.ok = false;
+    state.msg = '';
+    render();
   }
 
-  function check() {
-    const input = document.getElementById('ans');
-    const v = input.value.replace(/[^0-9.]/g, '');
-    const ok = v !== '' && Number(v) === state.p.answer;
-    document.getElementById('msg').textContent = ok
-      ? '✅ 正解です！ 解説で、公式の意味を確認しましょう。'
-      : '❌ 違います。『解説を見る』で、どの面の計算がずれたか確認しましょう。';
-    if (ok) document.getElementById('steps').innerHTML = stepsHtml(state.p);
+  function choose(i) {
+    const o = state.p.steps[state.idx].opts[i];
+    if (o.ok) {
+      state.ok = true;
+      state.msg = `✅ 正解です。${o.msg}`;
+    } else {
+      state.bad.push(i);
+      state.msg = `❌ ${o.msg}（ほかの選択肢をもう一度選べます）`;
+    }
+    render();
   }
 
   document.addEventListener('click', (e) => {
@@ -261,12 +400,22 @@
       newProblem();
       return;
     }
+    const optBtn = e.target.closest('[data-opt]');
+    if (optBtn && state.p && !optBtn.disabled) {
+      choose(Number(optBtn.dataset.opt));
+      return;
+    }
     const actBtn = e.target.closest('[data-act]');
     if (!actBtn || !state.p) return;
     const act = actBtn.dataset.act;
-    if (act === 'next') newProblem();
-    if (act === 'check') check();
-    if (act === 'steps') document.getElementById('steps').innerHTML = stepsHtml(state.p);
+    if (act === 'new') newProblem();
+    if (act === 'next') {
+      state.idx += 1;
+      state.bad = [];
+      state.ok = false;
+      state.msg = '';
+      render();
+    }
   });
 
   newProblem();

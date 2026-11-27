@@ -200,6 +200,46 @@ body {
   font-size: 13px;
 }
 
+.qtext {
+  margin: 12px 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice {
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 15px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.choice.bad {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.choice.good {
+  background: rgba(255, 255, 255, 0.92);
+  color: #7e22ce;
+  font-weight: 700;
+}
+
 .final {
   margin: 12px 0 0;
   font-size: 16px;
