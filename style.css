@@ -132,8 +132,18 @@ body {
 }
 
 .net-svg .lbl {
-  fill: #ffffff;
-  font-size: 12px;
+  fill: #ffe9a8;
+  stroke: #3b0764;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.net-svg .rt {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.5;
 }
 
 .nonet {

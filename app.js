@@ -49,11 +49,11 @@
     const as = a * s, bs = b * s, cs = c * s, hs = h * s;
     const xAB = x0 + as, xB = x0 + (a + c) * s, xO = x0 + (a + b + c) * s;
     const faces = [
-      { kind: 'base', solid: [O0, A0, B0], net: [[x0, y0 + hs], [x0 + as, y0 + hs], [x0, y0 + hs + bs]] },
-      { kind: 'base', solid: [O1, A1, B1], net: [[x0, y0], [x0 + as, y0], [x0, y0 - bs]] },
-      { kind: 'side', solid: [O0, A0, A1, O1], net: [[x0, y0 + hs], [xAB, y0 + hs], [xAB, y0], [x0, y0]] },
-      { kind: 'side', solid: [A0, B0, B1, A1], net: [[xAB, y0 + hs], [xB, y0 + hs], [xB, y0], [xAB, y0]] },
-      { kind: 'side', solid: [O0, B0, B1, O1], net: [[xO, y0 + hs], [xB, y0 + hs], [xB, y0], [xO, y0]] }
+      { kind: 'base', right: [0], solid: [O0, A0, B0], net: [[x0, y0 + hs], [x0 + as, y0 + hs], [x0, y0 + hs + bs]] },
+      { kind: 'base', right: [0], solid: [O1, A1, B1], net: [[x0, y0], [x0 + as, y0], [x0, y0 - bs]] },
+      { kind: 'side', right: [0, 1, 2, 3], solid: [O0, A0, A1, O1], net: [[x0, y0 + hs], [xAB, y0 + hs], [xAB, y0], [x0, y0]] },
+      { kind: 'side', right: [0, 1, 2, 3], solid: [A0, B0, B1, A1], net: [[xAB, y0 + hs], [xB, y0 + hs], [xB, y0], [xAB, y0]] },
+      { kind: 'side', right: [0, 1, 2, 3], solid: [O0, B0, B1, O1], net: [[xO, y0 + hs], [xB, y0 + hs], [xB, y0], [xO, y0]] }
     ];
     const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const labels = [
@@ -65,13 +65,34 @@
     return { faces, labels };
   }
 
+  // 直角の頂点に、小さな四角形の直角マークを付ける（隣の頂点への向きから描く）
+  function rightMarks(pts, idxs) {
+    if (!idxs) return '';
+    const n = pts.length, z = 7;
+    return idxs
+      .map((i) => {
+        const V = pts[i], P = pts[(i - 1 + n) % n], N = pts[(i + 1) % n];
+        const unit = (q) => {
+          const dx = q[0] - V[0], dy = q[1] - V[1], d = Math.hypot(dx, dy) || 1;
+          return [dx / d, dy / d];
+        };
+        const u = unit(P), w = unit(N);
+        const a = [V[0] + u[0] * z, V[1] + u[1] * z];
+        const b = [a[0] + w[0] * z, a[1] + w[1] * z];
+        const c = [V[0] + w[0] * z, V[1] + w[1] * z];
+        return `<polyline points="${[a, b, c].map((q) => q.map((x) => x.toFixed(1)).join(',')).join(' ')}" class="rt"/>`;
+      })
+      .join('');
+  }
+
   // t: 0＝立体、1＝展開図。頂点を直線的に補間して描く
   function morphSvg(m, t, hl) {
     const L = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
     const polys = m.faces
       .map((f) => {
-        const pts = f.solid.map((p, i) => L(p, f.net[i]).map((v) => v.toFixed(1)).join(',')).join(' ');
-        return `<polygon class="face ${hl.includes(f.kind) ? 'hl' : ''}" points="${pts}"/>`;
+        const arr = f.solid.map((p, i) => L(p, f.net[i]));
+        const pts = arr.map((v) => v.map((x) => x.toFixed(1)).join(',')).join(' ');
+        return `<polygon class="face ${hl.includes(f.kind) ? 'hl' : ''}" points="${pts}"/>` + rightMarks(arr, f.right);
       })
       .join('');
     const texts = m.labels
