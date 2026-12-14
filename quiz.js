@@ -16,12 +16,12 @@
 
   // 各ステップの公式（ヒント用）
   const FORMULA = {
-    tri: ['底面積 ＝ ½ × 底辺 × 高さ（直角をはさむ2辺）', '側面積 ＝ 底面の周の長さ × 立体の高さ', '表面積 ＝ 底面積 × 2 ＋ 側面積'],
-    sq: ['底面積 ＝ 縦 × 横', '側面積 ＝ (縦 ＋ 横) × 2 × 高さ', '表面積 ＝ 底面積 × 2 ＋ 側面積'],
-    cyl: ['底面積 ＝ π × 半径 × 半径', '側面積 ＝ 2π × 半径 × 高さ（円周 × 高さ）', '表面積 ＝ 底面積 × 2 ＋ 側面積'],
-    pyr: ['底面積 ＝ 一辺 × 一辺', '側面積 ＝ (½ × 一辺 × 斜高) × 4', '表面積 ＝ 底面積 ＋ 側面積（底面は1つ）'],
-    cone: ['底面積 ＝ π × 半径 × 半径', '側面積 ＝ π × 半径 × 母線（扇形の面積）', '表面積 ＝ 底面積 ＋ 側面積（底面は1つ）'],
-    sph: ['表面積 ＝ 4 × π × 半径 × 半径（円の4つ分）']
+    tri: ['底面積 ＝ ½ × 底辺 × 高さ（直角をはさむ2辺）', '側面積 ＝ 底面の周の長さ × 立体の高さ', '表面積 ＝ 底面積 × 2 ＋ 側面積', '容積（体積）＝ 底面積 × 高さ（底面を高さ分積み上げる）'],
+    sq: ['底面積 ＝ 縦 × 横', '側面積 ＝ (縦 ＋ 横) × 2 × 高さ', '表面積 ＝ 底面積 × 2 ＋ 側面積', '容積（体積）＝ 底面積 × 高さ（底面を高さ分積み上げる）'],
+    cyl: ['底面積 ＝ π × 半径 × 半径', '側面積 ＝ 2π × 半径 × 高さ（円周 × 高さ）', '表面積 ＝ 底面積 × 2 ＋ 側面積', '容積（体積）＝ 底面積 × 高さ（底面を高さ分積み上げる）'],
+    pyr: ['底面積 ＝ 一辺 × 一辺', '側面積 ＝ (½ × 一辺 × 斜高) × 4', '表面積 ＝ 底面積 ＋ 側面積（底面は1つ）', '容積（体積）＝ 底面積 × 高さ ÷ 3（錐は柱の3分の1）'],
+    cone: ['底面積 ＝ π × 半径 × 半径', '側面積 ＝ π × 半径 × 母線（扇形の面積）', '表面積 ＝ 底面積 ＋ 側面積（底面は1つ）', '容積（体積）＝ 底面積 × 高さ ÷ 3（錐は柱の3分の1）'],
+    sph: ['表面積 ＝ 4 × π × 半径 × 半径（円の4つ分）', '容積（体積）＝ 4/3 × π × 半径³（身の上に心配ある）']
   };
 
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -239,7 +239,7 @@
   // ---------- 3択の作成 ----------
   // correct: { text, value, explain }
   // cands:   [{ text, value, msg }] 間違いの候補（msg は、その間違いの指摘）
-  function makeStep(q, correct, cands) {
+  function makeStep(q, correct, cands, unit = 'cm²') {
     const seen = new Set([correct.value]);
     const pool = shuffle(cands.slice()).filter((c) => {
       if (seen.has(c.value)) return false;
@@ -248,11 +248,11 @@
     });
     if (pool.length < 2) throw new Error('間違いの候補が足りません');
     const opts = shuffle([
-      { text: `${correct.text} cm²`, ok: true, msg: correct.explain },
-      { text: `${pool[0].text} cm²`, ok: false, msg: pool[0].msg },
-      { text: `${pool[1].text} cm²`, ok: false, msg: pool[1].msg }
+      { text: `${correct.text} ${unit}`, ok: true, msg: correct.explain },
+      { text: `${pool[0].text} ${unit}`, ok: false, msg: pool[0].msg },
+      { text: `${pool[1].text} ${unit}`, ok: false, msg: pool[1].msg }
     ]);
-    return { q: `${q}（単位：cm²）`, opts };
+    return { q: `${q}（単位：${unit}）`, opts };
   }
 
   // ---------- 問題の生成 ----------
@@ -288,7 +288,14 @@
               { text: `${base} + ${lat} = ${base + lat}`, value: base + lat, msg: '底面は上と下の2つあります。1つ分だけ足りません。' },
               { text: `${base} × 3 + ${lat} = ${base * 3 + lat}`, value: base * 3 + lat, msg: '底面は2つです。3つではありません。' },
               { text: `${base} × 2 + ${h} × ${c} = ${base * 2 + h * c}`, value: base * 2 + h * c, msg: '側面積は3つの面の合計です。一部の面だけを使っています。' }
-            ])
+            ]),
+          makeStep('容積（体積）はいくつですか？',
+            { text: `${base} × ${h} = ${base * h}`, value: base * h, explain: '柱の容積は『底面積 × 高さ』です。底面を高さ分、積み上げたイメージです。' },
+            [
+              { text: `${base} × ${h} ÷ 3 = ${base * h / 3}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${lat} × ${h} = ${lat * h}`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
+              { text: `${base} + ${h} = ${base + h}`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
+            ], 'cm³')
         ]
       };
     },
@@ -326,7 +333,14 @@
               { text: `${base} + ${lat} = ${base + lat}`, value: base + lat, msg: '底面は上と下の2つあります。1つ分だけ足りません。' },
               { text: `${base} × 4 + ${lat} = ${base * 4 + lat}`, value: base * 4 + lat, msg: '底面は2つです。4つではありません。' },
               { text: `${base} × 2 + ${h} × ${a} = ${base * 2 + h * a}`, value: base * 2 + h * a, msg: '側面は4つあります。1つ分だけでは足りません。' }
-            ])
+            ]),
+          makeStep('容積（体積）はいくつですか？',
+            { text: `${base} × ${h} = ${base * h}`, value: base * h, explain: '柱の容積は『底面積 × 高さ』です。底面を高さ分、積み上げたイメージです。' },
+            [
+              { text: `${base} × ${h} ÷ 3 = ${base * h / 3}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${lat} × ${h} = ${lat * h}`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
+              { text: `${base} + ${h} = ${base + h}`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
+            ], 'cm³')
         ]
       };
     },
@@ -360,18 +374,27 @@
               { text: `${base}π + ${lat}π = ${base + lat}π`, value: base + lat, msg: '底面は上と下の2つあります。1つ分だけ足りません。' },
               { text: `${base}π × 2 + ${r * h}π = ${base * 2 + r * h}π`, value: base * 2 + r * h, msg: '側面積の計算で、円周の『2』を忘れています。' },
               { text: `${base}π × 3 + ${lat}π = ${base * 3 + lat}π`, value: base * 3 + lat, msg: '底面は2つです。3つではありません。' }
-            ])
+            ]),
+          makeStep('容積（体積）はいくつですか？（πは付けたままで答えます）',
+            { text: `${base}π × ${h} = ${base * h}π`, value: base * h, explain: '円柱の容積も『底面積 × 高さ』です。円の底面を高さ分、積み上げます。' },
+            [
+              { text: `${base}π × ${h} ÷ 3 = ${base * h / 3}π`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${lat}π × ${h} = ${lat * h}π`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
+              { text: `${base}π + ${h}π = ${base + h}π`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
+            ], 'cm³')
         ]
       };
     },
     pyr() {
-      const a = rnd(2, 10);
-      const l = rnd(Math.ceil(a / 2) + 1, 15);
+      const k = rnd(1, 2);
+      const a = 6 * k;
+      const height = 8 * k;
+      const l = 10 * k;
       const base = a * a;
       const lat = 2 * a * l;
       const total = base + lat;
       return {
-        dims: [`底面は一辺 ${a}cm の正方形`, `斜高（側面の三角形の高さ）${l}cm`],
+        dims: [`底面は一辺 ${a}cm の正方形`, `斜高（側面の三角形の高さ）${l}cm`, `立体の高さ ${height}cm`],
         morph: pyramidModel(a, l),
         final: `${total} cm²`,
         steps: [
@@ -395,19 +418,27 @@
               { text: `${base} × 2 + ${lat} = ${base * 2 + lat}`, value: base * 2 + lat, msg: '角錐の底面は1つだけです。2倍はしません。' },
               { text: `${base} + ${a} × ${l} = ${base + a * l}`, value: base + a * l, msg: '側面積は三角形4つ分です。三角形1つ分の計算が不足しています。' },
               { text: `${base} + ${4 * lat} = ${base + 4 * lat}`, value: base + 4 * lat, msg: '側面積は、すでに4つ分を計算した値です。もう一度4倍してはいけません。' }
-            ])
+            ]),
+          makeStep('容積（体積）はいくつですか？',
+            { text: `${base} × ${height} ÷ 3 = ${base * height / 3}`, value: base * height / 3, explain: '錐の容積は『底面積 × 高さ ÷ 3』です。同じ底面・高さの柱の3分の1です。斜高ではなく立体の高さを使います。' },
+            [
+              { text: `${base} × ${height} = ${base * height}`, value: base * height, msg: 'それは柱の容積です。錐は÷3します。' },
+              { text: `${base} × ${l} ÷ 3 = ${base * l / 3}`, value: base * l / 3, msg: '容積の高さは斜高ではなく、立体の高さです。' },
+              { text: `${lat} × ${height} ÷ 3 = ${lat * height / 3}`, value: lat * height / 3, msg: '容積は側面積ではなく、底面積を使います。' }
+            ], 'cm³')
         ]
       };
     },
     cone() {
-      const r = rnd(2, 6);
-      const k = pick([2, 3, 4]);
-      const l = r * k;
+      const k = rnd(1, 2);
+      const r = 3 * k;
+      const height = 4 * k;
+      const l = 5 * k;
       const base = r * r;
       const lat = r * l;
       const total = base + lat;
       return {
-        dims: [`底面の半径 ${r}cm`, `母線 ${l}cm`],
+        dims: [`底面の半径 ${r}cm`, `母線 ${l}cm`, `立体の高さ ${height}cm`],
         morph: coneModel(r, l),
         final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
         steps: [
@@ -431,12 +462,19 @@
               { text: `${base}π × 2 + ${lat}π = ${base * 2 + lat}π`, value: base * 2 + lat, msg: '円錐の底面は1つだけです。2倍はしません。' },
               { text: `${base}π + ${lat}π × 2 = ${base + lat * 2}π`, value: base + lat * 2, msg: '側面は扇形1つ分です。2倍はしません。' },
               { text: `${base}π + ${r}π = ${base + r}π`, value: base + r, msg: `側面積は母線（${l}cm）を使います。底面の半径だけでは足りません。` }
-            ])
+            ]),
+          makeStep('容積（体積）はいくつですか？（πは付けたままで答えます）',
+            { text: `${base}π × ${height} ÷ 3 = ${base * height / 3}π`, value: base * height / 3, explain: '円錐の容積は『底面積 × 高さ ÷ 3』です。同じ底面・高さの円柱の3分の1です。母線ではなく立体の高さを使います。' },
+            [
+              { text: `${base}π × ${height} = ${base * height}π`, value: base * height, msg: 'それは円柱の容積です。錐は÷3します。' },
+              { text: `${base}π × ${l} ÷ 3 = ${base * l / 3}π`, value: base * l / 3, msg: '容積の高さは母線ではなく、立体の高さです。' },
+              { text: `${lat}π × ${height} ÷ 3 = ${lat * height / 3}π`, value: lat * height / 3, msg: '容積は側面積ではなく、底面積を使います。' }
+            ], 'cm³')
         ]
       };
     },
     sph() {
-      const r = rnd(1, 10);
+      const r = pick([3, 6, 9]);
       const total = 4 * r * r;
       return {
         dims: [`半径 ${r}cm`],
@@ -449,7 +487,14 @@
               { text: `4π × ${r} = ${4 * r}π`, value: 4 * r, msg: '半径は2乗します。1回だけかけるのは間違いです。' },
               { text: `2 × π × ${r}² = ${2 * r * r}π`, value: 2 * r * r, msg: '半球の表面積と混同しています。球は円の4つ分です。' },
               { text: `π × ${r}² = ${r * r}π`, value: r * r, msg: 'それは円の面積です。球は、その4つ分です。' }
-            ])
+            ]),
+          makeStep('球の容積（体積）はいくつですか？（πは付けたままで答えます）',
+            { text: `4/3 × π × ${r}³ = ${4 * r * r * r / 3}π`, value: 4 * r * r * r / 3, explain: '球の容積は『4/3 × π × 半径³』です。覚え方は『身の上に心配ある（4/3πr³）』です。' },
+            [
+              { text: `4 × π × ${r}² = ${total}π`, value: total, msg: 'それは球の表面積です。容積は半径を3回かけます。' },
+              { text: `4/3 × π × ${r}² = ${4 * r * r / 3}π`, value: 4 * r * r / 3, msg: '容積は半径³です。2乗では足りません。' },
+              { text: `π × ${r}³ = ${r * r * r}π`, value: r * r * r, msg: '4/3を忘れています。『身の上に心配ある』です。' }
+            ], 'cm³')
         ]
       };
     }
