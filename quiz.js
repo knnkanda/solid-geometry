@@ -34,6 +34,7 @@
     return arr;
   };
   const round1 = (v) => Math.round(v * 10) / 10;
+  const fmt = (v) => Number.isInteger(v) ? `${v}` : Number.isInteger(v * 3) ? `${v * 3}/3` : `${round1(v)}`;
   const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
 
   // ---------- 立体の投影と展開図（面ごとの頂点対応）----------
@@ -266,7 +267,7 @@
       return {
         dims: [`底面は直角三角形（直角をはさむ辺 ${a}cm と ${b}cm、斜辺 ${c}cm）`, `高さ ${h}cm`],
         morph: prismModel([[0, 0], [a, 0], [0, b]], h, [0]),
-        final: `${total} cm²`,
+        final: `表面積 ${total} cm² ／ 容積 ${base * h} cm³`,
         steps: [
           makeStep('底面積はいくつですか？',
             { text: `½ × ${a} × ${b} = ${base}`, value: base, explain: '底面は直角三角形です。『底辺 × 高さ ÷ 2』で求めます。直角をはさむ2辺がそれぞれ底辺と高さになります。' },
@@ -279,7 +280,7 @@
             { text: `${h} × (${a} + ${b} + ${c}) = ${lat}`, value: lat, explain: '側面を切り開くと、横が『底面の周の長さ』、縦が『高さ』の長方形になります。側面は3つあるので、3辺すべてを足します。' },
             [
               { text: `${h} × (${a} + ${b}) = ${h * (a + b)}`, value: h * (a + b), msg: `斜辺（${c}cm）の側面を忘れています。側面は3つあります。` },
-              { text: `${a} × ${b} × ${h} = ${a * b * h}`, value: a * b * h, msg: 'それは立体の体積の式です。側面積は、側面の面積をすべて足して求めます。' },
+              { text: `${a} × ${b} × ${h} = ${a * b * h}`, value: a * b * h, msg: '底面積の2倍に高さを掛けた形です。側面積は、側面の面積をすべて足して求めます。' },
               { text: `${h} × ${c} = ${h * c}`, value: h * c, msg: '辺が1つだけでは、側面全体になりません。底面の周の長さは3辺の合計です。' }
             ]),
           makeStep('表面積はいくつですか？',
@@ -292,7 +293,7 @@
           makeStep('容積（体積）はいくつですか？',
             { text: `${base} × ${h} = ${base * h}`, value: base * h, explain: '柱の容積は『底面積 × 高さ』です。底面を高さ分、積み上げたイメージです。' },
             [
-              { text: `${base} × ${h} ÷ 3 = ${base * h / 3}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${base} × ${h} ÷ 3 = ${fmt(base * h / 3)}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
               { text: `${lat} × ${h} = ${lat * h}`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
               { text: `${base} + ${h} = ${base + h}`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
             ], 'cm³')
@@ -311,7 +312,7 @@
       return {
         dims: [`底面は縦 ${a}cm、横 ${b}cm の長方形`, `高さ ${h}cm`],
         morph: prismModel([[0, 0], [a, 0], [a, b], [0, b]], h, [0, 1, 2, 3]),
-        final: `${total} cm²`,
+        final: `表面積 ${total} cm² ／ 容積 ${base * h} cm³`,
         steps: [
           makeStep('底面積はいくつですか？',
             { text: `${a} × ${b} = ${base}`, value: base, explain: '長方形の面積は『縦 × 横』です。' },
@@ -337,7 +338,7 @@
           makeStep('容積（体積）はいくつですか？',
             { text: `${base} × ${h} = ${base * h}`, value: base * h, explain: '柱の容積は『底面積 × 高さ』です。底面を高さ分、積み上げたイメージです。' },
             [
-              { text: `${base} × ${h} ÷ 3 = ${base * h / 3}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${base} × ${h} ÷ 3 = ${fmt(base * h / 3)}`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
               { text: `${lat} × ${h} = ${lat * h}`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
               { text: `${base} + ${h} = ${base + h}`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
             ], 'cm³')
@@ -352,7 +353,7 @@
       return {
         dims: [`底面の半径 ${r}cm`, `高さ ${h}cm`],
         morph: cylinderModel(r, h),
-        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        final: `表面積 ${total}π cm²（約 ${(total * 3.14).toFixed(1)} cm²）／ 容積 ${base * h}π cm³（約 ${(base * h * 3.14).toFixed(1)} cm³）`,
         steps: [
           makeStep('底面積はいくつですか？（πは付けたままで答えます）',
             { text: `π × ${r}² = ${base}π`, value: base, explain: '円の面積は『π × 半径 × 半径』です。' },
@@ -378,7 +379,7 @@
           makeStep('容積（体積）はいくつですか？（πは付けたままで答えます）',
             { text: `${base}π × ${h} = ${base * h}π`, value: base * h, explain: '円柱の容積も『底面積 × 高さ』です。円の底面を高さ分、積み上げます。' },
             [
-              { text: `${base}π × ${h} ÷ 3 = ${base * h / 3}π`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
+              { text: `${base}π × ${h} ÷ 3 = ${fmt(base * h / 3)}π`, value: base * h / 3, msg: '÷3するのは錐のときです。柱はそのまま掛けます。' },
               { text: `${lat}π × ${h} = ${lat * h}π`, value: lat * h, msg: '容積は側面積ではなく、底面積に高さを掛けます。' },
               { text: `${base}π + ${h}π = ${base + h}π`, value: base + h, msg: '容積は足し算ではなく、底面積 × 高さです。' }
             ], 'cm³')
@@ -396,7 +397,7 @@
       return {
         dims: [`底面は一辺 ${a}cm の正方形`, `斜高（側面の三角形の高さ）${l}cm`, `立体の高さ ${height}cm`],
         morph: pyramidModel(a, l),
-        final: `${total} cm²`,
+        final: `表面積 ${total} cm² ／ 容積 ${base * height / 3} cm³`,
         steps: [
           makeStep('底面積はいくつですか？',
             { text: `${a} × ${a} = ${base}`, value: base, explain: '正方形の面積は『一辺 × 一辺』です。' },
@@ -440,7 +441,7 @@
       return {
         dims: [`底面の半径 ${r}cm`, `母線 ${l}cm`, `立体の高さ ${height}cm`],
         morph: coneModel(r, l),
-        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        final: `表面積 ${total}π cm²（約 ${(total * 3.14).toFixed(1)} cm²）／ 容積 ${base * height / 3}π cm³（約 ${(base * height / 3 * 3.14).toFixed(1)} cm³）`,
         steps: [
           makeStep('底面積はいくつですか？（πは付けたままで答えます）',
             { text: `π × ${r}² = ${base}π`, value: base, explain: '底面は円なので、『π × 半径 × 半径』です。' },
@@ -453,7 +454,7 @@
             { text: `π × ${r} × ${l} = ${lat}π`, value: lat, explain: '側面の展開図は扇形です。扇形の弧の長さは底面の円周（2π × 半径）で、半径は母線です。扇形の面積は『½ × 弧 × 半径』なので、π × 半径 × 母線 になります。' },
             [
               { text: `2π × ${r} × ${l} = ${2 * lat}π`, value: 2 * lat, msg: '扇形の面積は『½ × 弧 × 半径』です。2倍しすぎています。' },
-              { text: `π × ${r}² × ${l} = ${base * l}π`, value: base * l, msg: 'それは立体の体積の式です。側面積は扇形の面積です。' },
+              { text: `π × ${r}² × ${l} = ${base * l}π`, value: base * l, msg: '底面積に母線を掛けた形です。側面積は扇形の面積で求めます。' },
               { text: `π × ${l}² = ${l * l}π`, value: l * l, msg: `半径は底面の半径（${r}cm）です。母線（${l}cm）ではありません。` }
             ]),
           makeStep('表面積はいくつですか？',
@@ -479,7 +480,7 @@
       return {
         dims: [`半径 ${r}cm`],
         net: '<p class="nonet">球は展開図にできないため、図の代わりに公式で考えます。</p>',
-        final: `${total}π cm²（π ≒ 3.14 として約 ${(total * 3.14).toFixed(1)} cm²）`,
+        final: `表面積 ${total}π cm²（約 ${(total * 3.14).toFixed(1)} cm²）／ 容積 ${4 * r * r * r / 3}π cm³（約 ${(4 * r * r * r / 3 * 3.14).toFixed(1)} cm³）`,
         steps: [
           makeStep('球の表面積はいくつですか？（πは付けたままで答えます）',
             { text: `4 × π × ${r}² = ${total}π`, value: total, explain: '球の表面積は、同じ半径の円の面積（πr²）の4つ分です。' },
@@ -492,7 +493,7 @@
             { text: `4/3 × π × ${r}³ = ${4 * r * r * r / 3}π`, value: 4 * r * r * r / 3, explain: '球の容積は『4/3 × π × 半径³』です。覚え方は『身の上に心配ある（4/3πr³）』です。' },
             [
               { text: `4 × π × ${r}² = ${total}π`, value: total, msg: 'それは球の表面積です。容積は半径を3回かけます。' },
-              { text: `4/3 × π × ${r}² = ${4 * r * r / 3}π`, value: 4 * r * r / 3, msg: '容積は半径³です。2乗では足りません。' },
+              { text: `4/3 × π × ${r}² = ${fmt(4 * r * r / 3)}π`, value: 4 * r * r / 3, msg: '容積は半径³です。2乗では足りません。' },
               { text: `π × ${r}³ = ${r * r * r}π`, value: r * r * r, msg: '4/3を忘れています。『身の上に心配ある』です。' }
             ], 'cm³')
         ]
@@ -583,7 +584,7 @@
 
     if (state.idx >= p.steps.length) {
       box.innerHTML = `
-        <h2 class="q">${shapeName(state.shape)}の表面積</h2>
+        <h2 class="q">${shapeName(state.shape)}の答え</h2>
         ${dims}
         <p class="final">答え：${p.final}</p>
         ${hintHtml()}
@@ -601,7 +602,7 @@
       .join('');
 
     box.innerHTML = `
-      <h2 class="q">${shapeName(state.shape)}の表面積　ステップ ${state.idx + 1} / ${p.steps.length}</h2>
+      <h2 class="q">${shapeName(state.shape)}　ステップ ${state.idx + 1} / ${p.steps.length}</h2>
       ${dims}
       <p class="qtext">${st.q}</p>
       <div class="choices">${choices}</div>
